@@ -2,8 +2,10 @@ import type { ServerResponse } from "node:http";
 import { requestSymbol } from "./const.js";
 import type { DecoratedRequest } from "./types.js";
 
-// A bigger body isn't handed back, so that a streamed upload isn't held in memory. Body parsers refuse it by default.
+// A body the middleware streams goes back only up to this, so that a streamed upload isn't held in memory
 const MAX_LENT_BYTES = 1024 * 1024;
+// These keep the whole body in memory themselves, so it is held whole for them; a clone only until the original is read
+const BUFFERED_READS = ["arrayBuffer", "blob", "bytes", "clone", "formData", "json", "text"] as const;
 
 let warned = false;
 
@@ -38,7 +40,7 @@ export function adaptLendingBody(
   req[lentSymbol] = lend;
   req.rawBody = new ReadableStream<Uint8Array>(lend, { highWaterMark: 0 });
   try {
-    return adapt(req, res);
+    return lend.watch(adapt(req, res));
   } finally {
     req.rawBody = undefined;
   }
@@ -49,14 +51,29 @@ export function handBodyBack(req: LentRequest): void {
   req[lentSymbol]?.handBack();
 }
 
+/** The middleware answered: its answer owns the body, so nothing is held for the next handler. */
+export function releaseBody(req: LentRequest): void {
+  req[lentSymbol]?.release();
+}
+
+/** A handler answers, so it never hands back more than a streamed body's 1 MiB, whatever it reads with. */
+export function capBody(req: LentRequest): void {
+  req[lentSymbol]?.cap();
+}
+
 // `complete` is only set by Node's HTTP parser, not on `connectToWeb`'s synthetic request
 // biome-ignore lint/suspicious/noExplicitAny: Node's own flag, also read by common.ts
 const hasEnded = (req: DecoratedRequest) => req.complete || (req as any)._readableState?.ended === true;
 
 // The underlying source of the body stream: one object per request, its methods on the prototype
 class LentBody implements UnderlyingDefaultSource<Uint8Array> {
-  private held: Buffer[] = [];
+  private held: Buffer[] | undefined = [];
   private heldBytes = 0;
+  private buffered = false;
+  private cloned = false;
+  private capped = false;
+  private request: Request | undefined;
+  private cut = false;
   private touched = false;
   private cancelled = false;
   private wanted = false;
@@ -66,6 +83,23 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
   private onError!: (err: Error) => void;
 
   constructor(private readonly req: LentRequest) {}
+
+  watch(request: Request): Request {
+    this.request = request;
+    for (const name of BUFFERED_READS) {
+      const read = request[name] as (...args: unknown[]) => unknown;
+      // Configurable: core's `keepBody()` redefines them
+      Object.defineProperty(request, name, {
+        configurable: true,
+        value: (...args: unknown[]) => {
+          if (name === "clone") this.cloned = true;
+          else this.buffered = true;
+          return read.apply(request, args);
+        },
+      });
+    }
+    return request;
+  }
 
   start(controller: ReadableStreamDefaultController<Uint8Array>) {
     this.controller = controller;
@@ -97,8 +131,12 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
     if (req.readableLength > 0) {
       const chunk = req.read(Math.min(req.readableLength, req.readableHighWaterMark)) as Buffer;
       this.heldBytes += chunk.byteLength;
-      if (this.heldBytes > MAX_LENT_BYTES) this.held.length = 0;
-      else this.held.push(chunk);
+      // A hold with a hole must never go back, so a dropped hold stays dropped
+      if (this.held && this.heldBytes > MAX_LENT_BYTES && this.streamed()) {
+        this.held = undefined;
+        this.cut = true;
+      }
+      this.held?.push(chunk);
       this.wanted = false;
       controller.enqueue(chunk);
     } else if (hasEnded(req)) {
@@ -107,7 +145,23 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
     }
   }
 
+  // Read through `request.body`, the original once cloned, or for a handler
+  private streamed() {
+    return this.capped || (!this.buffered && (!this.cloned || this.request?.bodyUsed === true));
+  }
+
+  cap() {
+    this.capped = true;
+  }
+
+  release() {
+    this.held = undefined;
+    this.request = undefined;
+  }
+
   handBack() {
+    // A handler that answered nothing left the body unread: the cap mustn't reach a middleware after it
+    this.capped = false;
     if (!this.touched && !this.cancelled) return;
     const { req } = this;
     req[lentSymbol] = undefined;
@@ -117,15 +171,18 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
     }
     // The next middleware gets a new `Request` over the restored body
     delete req[requestSymbol];
-    if (this.held.length > 0) req.unshift(Buffer.concat(this.held));
-    else if (this.heldBytes > MAX_LENT_BYTES && !warned) {
+    // Last chunk first, each to the front: the body isn't copied
+    if (this.held) for (let i = this.held.length - 1; i >= 0; i--) req.unshift(this.held[i]);
+    else if (this.cut && !warned) {
       console.warn(
-        "A universal middleware read more than 1 MiB of the request body, " +
-          "so the next Express handler gets it empty or cut short. " +
-          "See https://github.com/magne4000/universal-middleware/issues/463",
+        "A universal middleware streamed more than 1 MiB of `request.body` and passed the request on, " +
+          "so the next Express handler gets the body cut short. Read it with a body method such as " +
+          "`request.arrayBuffer()`, or stream `request.clone()`, to pass it on whole.",
       );
       warned = true;
     }
+    this.held = undefined;
+    this.request = undefined;
     // A read pending or started later would never settle: no bytes feed it anymore
     this.controller.error(new Error("The request body must be read before the middleware returns."));
   }

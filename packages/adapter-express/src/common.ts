@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 import type { Get, RuntimeAdapter, UniversalHandler, UniversalMiddleware } from "@universal-middleware/core";
 import { bindUniversal, contextSymbol, getAdapterRuntime, universalSymbol } from "@universal-middleware/core";
 import { BadRequestError } from "@universal-middleware/node";
-import { adaptLendingBody, handBodyBack } from "./body.js";
+import { adaptLendingBody, capBody, handBodyBack, releaseBody } from "./body.js";
 import { pendingMiddlewaresSymbol } from "./const.js";
 import { createRequestAdapter, expressOrigin } from "./request.js";
 import { sendResponse, wrapResponse } from "./response.js";
@@ -42,6 +42,7 @@ export function createHandler<T extends unknown[], InContext extends Universal.C
       try {
         req[contextSymbol] ??= {} as InContext;
         const request = adaptLendingBody(adapt, req, res);
+        capBody(req);
         const response: Response | undefined = await this[universalSymbol](
           request,
           req[contextSymbol],
@@ -100,7 +101,8 @@ export function createMiddleware<
         const response = await this[universalSymbol](request, getContext(req), getRuntime(req, res));
 
         // A returned `Response` ends the chain and may still be reading the body
-        if (!(response instanceof Response)) handBodyBack(req);
+        if (response instanceof Response) releaseBody(req);
+        else handBodyBack(req);
 
         if (!response) {
           return nextOr404(res, next);
