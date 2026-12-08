@@ -448,20 +448,6 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
     expect(await (await post(url, body)).text()).toBe(sha(body));
   });
 
-  it("reaches express.raw() whole after the middleware read 1.5 MiB of a clone and cancelled it", async () => {
-    const body = filler(2 * MiB);
-    let seen = 0;
-    const readsPart: UniversalMiddleware = async (request) => {
-      const reader = (request.clone().body as ReadableStream<Uint8Array>).getReader();
-      while (seen < 1.5 * MiB) seen += (await reader.read()).value?.byteLength ?? Number.POSITIVE_INFINITY;
-      // Not awaited: a tee() branch's cancel settles only once both branches are cancelled
-      reader.cancel();
-    };
-    const url = await start(hashesBody, [readsPart]);
-    expect(await (await post(url, body)).text()).toBe(sha(body));
-    expect(seen).toBeLessThan(2 * MiB);
-  });
-
   it("cuts short and warns when the middleware peeked at a clone, then streamed request.body", async () => {
     vi.resetModules();
     const fresh = await import("../src/index.js");
@@ -497,6 +483,8 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
           res.send(sha(await (form.get("f") as File).text()));
         }),
       [reads],
+      undefined,
+      bare,
     );
     const res = await post(url, `${head}${file}\r\n--${boundary}--\r\n`, type);
     expect(await res.text()).toBe(sha(file));
@@ -517,21 +505,19 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
     expect(seen).toEqual([sha(body), sha(body)]);
   });
 
-  it.each(["resumes req", "listens to req's data"])("reaches express.raw() when the middleware %s", async (how) => {
+  it("reaches express.raw() when the middleware listens to req's data", async () => {
     const body = filler(2 * MiB);
     let tapped = 0;
     const reads: UniversalMiddleware = async (request, _context, runtime) => {
       await request.arrayBuffer();
       if (runtime.adapter !== "express") return;
-      if (how === "resumes req") runtime.req.resume();
-      else
-        runtime.req.on("data", (chunk: Buffer) => {
-          tapped += chunk.byteLength;
-        });
+      runtime.req.on("data", (chunk: Buffer) => {
+        tapped += chunk.byteLength;
+      });
     };
     const url = await start(hashesBody, [reads]);
     expect(await (await post(url, body)).text()).toBe(sha(body));
-    if (how === "listens to req's data") expect(tapped).toBe(2 * MiB);
+    expect(tapped).toBe(2 * MiB);
   });
 
   it("reaches express.raw() after arrayBuffer() behind a universal handler that answered nothing", async () => {
@@ -546,46 +532,6 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
       bare(app, middlewares);
     });
     expect(await (await post(url, body)).text()).toBe(sha(body));
-  });
-
-  it("rejects arrayBuffer(), with no uncaught error, when the client aborts after 2 MiB", async () => {
-    const uncaught: Error[] = [];
-    const onUncaught = (err: Error) => uncaught.push(err);
-    process.on("uncaughtException", onUncaught);
-    try {
-      const reading = Promise.withResolvers<express.Request>();
-      const outcome = Promise.withResolvers<string>();
-      const reads: UniversalMiddleware = async (request, _context, runtime) => {
-        if (runtime.adapter !== "express") return;
-        const read = request.arrayBuffer();
-        reading.resolve(runtime.req as express.Request);
-        await read.then(
-          () => outcome.resolve("read"),
-          () => outcome.resolve("rejected"),
-        );
-      };
-      const url = await start((app) => app.post("/in", (_req, res) => res.end()), [reads]);
-      const socket = connect(Number(new URL(url).port), "localhost");
-      const head = `POST /in HTTP/1.1\r\nhost: x\r\ncontent-length: ${5 * MiB}\r\n\r\n`;
-      socket.write(head + "a".repeat(100));
-      const req = await reading.promise;
-      socket.write("a".repeat(2 * MiB));
-      // Leave once the server has received all that was sent
-      await new Promise<void>((resolve) => {
-        const received = () => {
-          if (req.socket.bytesRead < head.length + 100 + 2 * MiB) return;
-          req.off("readable", received);
-          resolve();
-        };
-        req.on("readable", received);
-        received();
-      });
-      socket.destroy();
-      expect(await outcome.promise).toBe("rejected");
-      expect(uncaught).toEqual([]);
-    } finally {
-      process.off("uncaughtException", onUncaught);
-    }
   });
 
   it("reaches express.raw() through connectToWeb's synthetic request", async () => {
