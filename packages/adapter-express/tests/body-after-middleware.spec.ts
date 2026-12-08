@@ -534,6 +534,27 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
     expect(await (await post(url, body)).text()).toBe(sha(body));
   });
 
+  it("cuts short and warns once when a universal handler read the body past 1 MiB and answered nothing", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/index.js");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const readsThenPasses = (async (request: Request) => {
+        await request.arrayBuffer();
+      }) as unknown as UniversalHandler;
+      const url = await start(countsBody, [], undefined, (app) => {
+        app.use(fresh.createHandler(() => readsThenPasses)());
+      });
+      const body = filler(2 * MiB);
+      expect(await (await post(url, body)).text()).toBe("0");
+      expect(await (await post(url, body)).text()).toBe("0");
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/universal handler read more than 1 MiB/));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("reaches express.raw() through connectToWeb's synthetic request", async () => {
     const body = filler(2 * MiB);
     const reads: UniversalMiddleware = async (request) => {
