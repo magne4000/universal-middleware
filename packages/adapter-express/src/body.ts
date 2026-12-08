@@ -4,8 +4,8 @@ import type { DecoratedRequest } from "./types.js";
 
 // A body the middleware streams goes back only up to this, so that a streamed upload isn't held in memory
 const MAX_LENT_BYTES = 1024 * 1024;
-// These keep the whole body in memory themselves, so it is held whole for them; a clone only until the original is read
-const BUFFERED_READS = ["arrayBuffer", "blob", "bytes", "clone", "formData", "json", "text"] as const;
+// These keep the whole body in memory themselves, so it is held whole for them
+const BUFFERED_READS = ["arrayBuffer", "blob", "bytes", "formData", "json", "text"] as const;
 
 let warned = false;
 
@@ -70,7 +70,6 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
   private held: Buffer[] | undefined = [];
   private heldBytes = 0;
   private buffered = false;
-  private cloned = false;
   private capped = false;
   private request: Request | undefined;
   private cut = false;
@@ -92,8 +91,7 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
       Object.defineProperty(request, name, {
         configurable: true,
         value: (...args: unknown[]) => {
-          if (name === "clone") this.cloned = true;
-          else this.buffered = true;
+          this.buffered = true;
           return read.apply(request, args);
         },
       });
@@ -147,7 +145,7 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
 
   // Read through `request.body`, the original once cloned, or for a handler
   private streamed() {
-    return this.capped || (!this.buffered && (!this.cloned || this.request?.bodyUsed === true));
+    return this.capped || (!this.buffered && this.request?.bodyUsed === true);
   }
 
   cap() {
