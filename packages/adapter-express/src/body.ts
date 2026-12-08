@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 import { requestSymbol } from "./const.js";
 import type { DecoratedRequest } from "./types.js";
 
-// A body the middleware streams goes back only up to this, so that a streamed upload isn't held in memory
+// A streamed body goes back only if it fits in this, so that a streamed upload isn't held in memory
 const MAX_LENT_BYTES = 1024 * 1024;
 // These keep the whole body in memory themselves, so it is held whole for them
 const BUFFERED_READS = ["arrayBuffer", "blob", "bytes", "formData", "json", "text"] as const;
@@ -56,7 +56,7 @@ export function releaseBody(req: LentRequest): void {
   req[lentSymbol]?.release();
 }
 
-/** A handler answers, so it never hands back more than a streamed body's 1 MiB, whatever it reads with. */
+/** A handler answers, so a body it read past 1 MiB isn't held for the next handler, whatever it reads with. */
 export function capBody(req: LentRequest): void {
   req[lentSymbol]?.cap();
 }
