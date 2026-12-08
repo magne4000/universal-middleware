@@ -160,6 +160,7 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
   }
 
   handBack() {
+    const capped = this.capped;
     // A handler that answered nothing left the body unread: the cap mustn't reach a middleware after it
     this.capped = false;
     if (!this.touched && !this.cancelled) return;
@@ -175,9 +176,12 @@ class LentBody implements UnderlyingDefaultSource<Uint8Array> {
     if (this.held) for (let i = this.held.length - 1; i >= 0; i--) req.unshift(this.held[i]);
     else if (this.cut && !warned) {
       console.warn(
-        "A universal middleware streamed more than 1 MiB of `request.body` and passed the request on, " +
-          "so the next Express handler gets the body cut short. Read it with a body method such as " +
-          "`request.arrayBuffer()`, or stream `request.clone()`, to pass it on whole.",
+        capped
+          ? "A universal handler read more than 1 MiB of the request body and passed the request on, " +
+              "so the next Express handler gets the body empty or cut short."
+          : "A universal middleware streamed more than 1 MiB of `request.body` and passed the request on, " +
+              "so the next Express handler gets the body empty or cut short. Read it with a body method such as " +
+              "`request.arrayBuffer()`, or stream `request.clone()`, to pass it on whole.",
       );
       warned = true;
     }

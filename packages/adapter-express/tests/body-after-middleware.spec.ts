@@ -567,16 +567,17 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
       const url = await start((app) => app.post("/in", (_req, res) => res.end()), [reads]);
       const socket = connect(Number(new URL(url).port), "localhost");
       const head = `POST /in HTTP/1.1\r\nhost: x\r\ncontent-length: ${5 * MiB}\r\n\r\n`;
-      socket.write(head + "a".repeat(2 * MiB));
+      socket.write(head + "a".repeat(100));
       const req = await reading.promise;
+      socket.write("a".repeat(2 * MiB));
       // Leave once the server has received all that was sent
       await new Promise<void>((resolve) => {
         const received = () => {
-          if (req.socket.bytesRead < head.length + 2 * MiB) return;
-          req.socket.off("data", received);
+          if (req.socket.bytesRead < head.length + 100 + 2 * MiB) return;
+          req.off("readable", received);
           resolve();
         };
-        req.socket.on("data", received);
+        req.on("readable", received);
         received();
       });
       socket.destroy();
