@@ -1,11 +1,12 @@
+import { createHash, randomBytes } from "node:crypto";
 import type { Server, ServerResponse } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { Readable } from "node:stream";
-import { enhance, type UniversalMiddleware } from "@universal-middleware/core";
+import { enhance, type UniversalHandler, type UniversalMiddleware } from "@universal-middleware/core";
 import express from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adaptLendingBody } from "../src/body.js";
-import { apply, connectToWeb, createHandler } from "../src/index.js";
+import { apply, connectToWeb, createHandler, createMiddleware } from "../src/index.js";
 import type { DecoratedRequest } from "../src/types.js";
 
 // A universal middleware that reads the body and passes the request on must not
@@ -35,10 +36,11 @@ async function start(
   setup: (app: express.Express) => void,
   middlewares = [readsBody],
   before?: (app: express.Express) => void,
+  mount: (app: express.Express, middlewares: UniversalMiddleware[]) => void = apply,
 ): Promise<string> {
   const app = express();
   before?.(app);
-  apply(app, middlewares);
+  mount(app, middlewares);
   setup(app);
   const s = await new Promise<Server>((resolve) => {
     const listening = app.listen(0, () => resolve(listening));
@@ -247,20 +249,25 @@ describe("body read by a universal middleware", () => {
     expect(req.readableHighWaterMark).toBe(16);
   });
 
-  it("fails express.json() instead of hanging when the body was over 1 MiB and isn't handed back", async () => {
-    const url = await start((app) => app.post("/big", express.json({ limit: "10mb" }), (_req, res) => res.send("ok")));
+  it("reaches express.json() with a body over 1 MiB that a middleware read", async () => {
+    const url = await start((app) =>
+      app.post("/big", express.json({ limit: "10mb" }), (req, res) => res.json({ length: req.body.big.length })),
+    );
     const res = await postJson(`${url}/big`, { big: "x".repeat(2 * 1024 * 1024) });
-    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ length: 2 * 1024 * 1024 });
   });
 
-  it("warns once that the next handler gets the body empty or cut short, and not under the cap", async () => {
+  it("warns once that the next handler gets a body streamed past 1 MiB cut short, and not at 1 MiB", async () => {
     // A copy of the adapter that no earlier test made warn
     vi.resetModules();
     const fresh = await import("../src/index.js");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const streams: UniversalMiddleware = async (request) => {
+      if (request.method === "POST") for await (const _ of request.body as ReadableStream<Uint8Array>);
+    };
     try {
       const url = await start((app) => {
-        fresh.apply(app, [readsBody]);
+        fresh.apply(app, [streams]);
         app.post("/big", (_req, res) => res.send("ok"));
       }, []);
       const post = (size: number) =>
@@ -388,5 +395,175 @@ describe("an answer that streams the request body, with a middleware after it", 
     const url = await start(() => {}, [echoes[name], late]);
     const res = await postJson(`${url}/echo`, { a: 1 });
     expect(await res.text()).toBe('late({"a":1})');
+  });
+});
+
+describe("a body over 1 MiB that a middleware read through a body method or a clone", () => {
+  const MiB = 1024 * 1024;
+  const sha = (data: string | Uint8Array | ArrayBuffer) =>
+    createHash("sha256")
+      .update(typeof data === "string" ? data : new Uint8Array(data))
+      .digest("hex");
+  // Not repeating, so that chunks handed back out of order change the hash
+  const filler = (size: number) =>
+    randomBytes(Math.ceil(size / 2))
+      .toString("hex")
+      .slice(0, size);
+  const post = (url: string, body: string, type = "application/octet-stream") =>
+    fetch(`${url}/in`, {
+      method: "POST",
+      headers: { "content-type": type },
+      body,
+      signal: AbortSignal.timeout(10_000),
+    });
+  const hashesBody = (app: express.Express) =>
+    app.post("/in", express.raw({ limit: "10mb", type: () => true }), (req, res) => res.send(sha(req.body)));
+  const countsBody = (app: express.Express) =>
+    app.post("/in", async (req, res) => {
+      let length = 0;
+      for await (const chunk of req) length += chunk.byteLength;
+      res.send(String(length));
+    });
+  const bare = (app: express.Express, middlewares: UniversalMiddleware[]) => {
+    for (const middleware of middlewares) app.use(createMiddleware(() => middleware)());
+  };
+
+  it("reaches express.raw() 1 byte over 1 MiB after arrayBuffer() in a bare createMiddleware()", async () => {
+    const body = filler(MiB + 1);
+    const seen: string[] = [];
+    const reads: UniversalMiddleware = async (request) => {
+      seen.push(sha(await request.arrayBuffer()));
+    };
+    const url = await start(hashesBody, [reads], undefined, bare);
+    expect(await (await post(url, body)).text()).toBe(sha(body));
+    expect(seen).toEqual([sha(body)]);
+  });
+
+  it("reaches express.raw() after the middleware streamed request.clone().body", async () => {
+    const body = filler(2 * MiB);
+    const streamsClone: UniversalMiddleware = async (request) => {
+      for await (const _ of request.clone().body as ReadableStream<Uint8Array>);
+    };
+    const url = await start(hashesBody, [streamsClone]);
+    expect(await (await post(url, body)).text()).toBe(sha(body));
+  });
+
+  it("cuts short and warns when the middleware peeked at a clone, then streamed request.body", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/index.js");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const peeksThenStreams: UniversalMiddleware = async (request) => {
+        const reader = (request.clone().body as ReadableStream<Uint8Array>).getReader();
+        await reader.read();
+        reader.cancel();
+        for await (const _ of request.body as ReadableStream<Uint8Array>);
+      };
+      const url = await start(countsBody, [peeksThenStreams], undefined, fresh.apply);
+      expect(Number(await (await post(url, filler(2 * MiB))).text())).toBeLessThan(2 * MiB);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("reaches a multipart parser after formData()", async () => {
+    const boundary = "----um463";
+    const head = `--${boundary}\r\ncontent-disposition: form-data; name="f"; filename="f.txt"\r\n\r\n`;
+    const file = filler(2 * MiB);
+    const type = `multipart/form-data; boundary=${boundary}`;
+    const seen: string[] = [];
+    const reads: UniversalMiddleware = async (request) => {
+      seen.push(sha(await ((await request.formData()).get("f") as File).text()));
+    };
+    const url = await start(
+      (app) =>
+        app.post("/in", express.raw({ limit: "10mb", type: () => true }), async (req, res) => {
+          const form = await new Response(req.body, { headers: { "content-type": type } }).formData();
+          res.send(sha(await (form.get("f") as File).text()));
+        }),
+      [reads],
+      undefined,
+      bare,
+    );
+    const res = await post(url, `${head}${file}\r\n--${boundary}--\r\n`, type);
+    expect(await res.text()).toBe(sha(file));
+    expect(seen).toEqual([sha(file)]);
+  });
+
+  it("reaches express.raw() after arrayBuffer() then text() in two middlewares", async () => {
+    const body = filler(2 * MiB);
+    const seen: string[] = [];
+    const readsBytes: UniversalMiddleware = async (request) => {
+      seen.push(sha(await request.arrayBuffer()));
+    };
+    const readsText: UniversalMiddleware = async (request) => {
+      seen.push(sha(await request.text()));
+    };
+    const url = await start(hashesBody, [readsBytes, readsText]);
+    expect(await (await post(url, body)).text()).toBe(sha(body));
+    expect(seen).toEqual([sha(body), sha(body)]);
+  });
+
+  it("reaches express.raw() when the middleware listens to req's data", async () => {
+    const body = filler(2 * MiB);
+    let tapped = 0;
+    const reads: UniversalMiddleware = async (request, _context, runtime) => {
+      await request.arrayBuffer();
+      if (runtime.adapter !== "express") return;
+      runtime.req.on("data", (chunk: Buffer) => {
+        tapped += chunk.byteLength;
+      });
+    };
+    const url = await start(hashesBody, [reads]);
+    expect(await (await post(url, body)).text()).toBe(sha(body));
+    expect(tapped).toBe(2 * MiB);
+  });
+
+  it("reaches express.raw() after arrayBuffer() behind a universal handler that answered nothing", async () => {
+    const body = filler(2 * MiB);
+    // As a router that matched no route
+    const answersNothing = (() => undefined) as unknown as UniversalHandler;
+    const reads: UniversalMiddleware = async (request) => {
+      await request.arrayBuffer();
+    };
+    const url = await start(hashesBody, [reads], undefined, (app, middlewares) => {
+      app.use(createHandler(() => answersNothing)());
+      bare(app, middlewares);
+    });
+    expect(await (await post(url, body)).text()).toBe(sha(body));
+  });
+
+  it("cuts short and warns once when a universal handler read the body past 1 MiB and answered nothing", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/index.js");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const readsThenPasses = (async (request: Request) => {
+        await request.arrayBuffer();
+      }) as unknown as UniversalHandler;
+      const url = await start(countsBody, [], undefined, (app) => {
+        app.use(fresh.createHandler(() => readsThenPasses)());
+      });
+      const body = filler(2 * MiB);
+      expect(await (await post(url, body)).text()).toBe("0");
+      expect(await (await post(url, body)).text()).toBe("0");
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/middleware or handler read more than 1 MiB/));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("reaches express.raw() through connectToWeb's synthetic request", async () => {
+    const body = filler(2 * MiB);
+    const reads: UniversalMiddleware = async (request) => {
+      await request.arrayBuffer();
+    };
+    const app = express();
+    apply(app, [reads]);
+    hashesBody(app);
+    const res = await connectToWeb(app)(new Request("http://localhost/in", { method: "POST", body }));
+    expect(await res?.text()).toBe(sha(body));
   });
 });
