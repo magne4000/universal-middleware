@@ -28,7 +28,7 @@
     "@universal-middleware/node": "workspace:^"
   },
   "devDependencies": {
-    "@fastify/helmet": "^13.2.0",
+    "@fastify/helmet": "^13.2.1",
     "@types/node": "catalog:",
     "@universal-middleware/tests": "workspace:*",
     "@universal-middleware/tsdown-config": "workspace:*",
