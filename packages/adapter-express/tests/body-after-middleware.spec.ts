@@ -549,7 +549,7 @@ describe("a body over 1 MiB that a middleware read through a body method or a cl
       expect(await (await post(url, body)).text()).toBe("0");
       expect(await (await post(url, body)).text()).toBe("0");
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/universal handler read more than 1 MiB/));
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/middleware or handler read more than 1 MiB/));
     } finally {
       warn.mockRestore();
     }
