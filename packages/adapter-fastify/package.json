@@ -42,7 +42,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "fastify": "^5"
+    "fastify": ">=5"
   },
   "sideEffects": false,
   "keywords": [
