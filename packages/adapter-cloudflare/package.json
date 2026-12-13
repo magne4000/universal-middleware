@@ -38,7 +38,7 @@
     "wrangler": "catalog:"
   },
   "peerDependencies": {
-    "@cloudflare/workers-types": "^4 || ^5"
+    "@cloudflare/workers-types": ">=4"
   },
   "peerDependenciesMeta": {
     "@cloudflare/workers-types": {

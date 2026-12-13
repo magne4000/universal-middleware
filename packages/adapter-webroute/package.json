@@ -43,8 +43,8 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@webroute/middleware": "^0.10.0",
-    "@webroute/route": "^0.8"
+    "@webroute/middleware": ">=0.10.0",
+    "@webroute/route": ">=0.8"
   },
   "peerDependenciesMeta": {
     "@webroute/middleware": {

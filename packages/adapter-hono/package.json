@@ -42,7 +42,7 @@
     "wrangler": "catalog:"
   },
   "peerDependencies": {
-    "hono": "^4"
+    "hono": ">=4"
   },
   "sideEffects": false,
   "keywords": [
