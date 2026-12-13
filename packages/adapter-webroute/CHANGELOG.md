@@ -1,5 +1,13 @@
 ## [0.3.3](https://github.com/magne4000/universal-middleware/compare/webroute-v0.3.2...webroute-v0.3.3) (2024-12-09)
 
+## 0.4.17
+
+### Patch Changes
+
+- b694858: Peer dependency ranges are now optimistic (`>=` instead of `^`), so a new major version of a framework, such as Hono 5, no longer triggers an unmet peer dependency.
+- Updated dependencies [b694858]
+  - @universal-middleware/core@0.7.3
+
 ## 0.4.16
 
 ### Patch Changes
