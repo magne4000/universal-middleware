@@ -1,5 +1,13 @@
 ## [0.3.3](https://github.com/magne4000/universal-middleware/compare/express-v0.3.2...express-v0.3.3) (2024-12-09)
 
+## 0.6.3
+
+### Patch Changes
+
+- 88505d6: A request body over 1 MiB read by a middleware with a body method or `request.clone()` now reaches the next Express handler whole. A body streamed directly from `request.body` past 1 MiB is still not handed back.
+- Updated dependencies [b694858]
+  - @universal-middleware/core@0.7.3
+
 ## 0.6.2
 
 ### Patch Changes

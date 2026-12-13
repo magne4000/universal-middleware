@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1
+
+### Patch Changes
+
+- b694858: Peer dependency ranges are now optimistic (`>=` instead of `^`), so a new major version of a framework, such as Hono 5, no longer triggers an unmet peer dependency.
+- Updated dependencies [88505d6]
+- Updated dependencies [b694858]
+  - @universal-middleware/express@0.6.3
+  - @universal-middleware/elysia@0.9.2
+  - @universal-middleware/fastify@0.7.2
+  - @universal-middleware/h3@0.7.3
+  - @universal-middleware/hattip@0.6.3
+  - @universal-middleware/hono@0.6.3
+  - @universal-middleware/core@0.7.3
+
 ## 0.5.0
 
 ### Minor Changes

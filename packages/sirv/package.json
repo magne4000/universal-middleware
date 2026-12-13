@@ -1,6 +1,6 @@
 {
   "name": "@universal-middleware/sirv",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Universal static file serving middleware",
   "files": [
