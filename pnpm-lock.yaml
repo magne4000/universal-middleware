@@ -327,8 +327,8 @@ importers:
         specifier: npm:express@^4.22.3
         version: express@4.22.3
       helmet:
-        specifier: ^8.3.1
-        version: 8.3.1
+        specifier: ^9.0.0
+        version: 9.0.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10(@vue/language-core@3.3.3)(tsx@4.23.15)(typescript@7.1.0-beta)(unrun@0.3.1)
@@ -4656,6 +4656,10 @@ packages:
   helmet@8.3.1:
     resolution: {integrity: sha512-lanF8Fty4Q28Mg8A6FVPhBTgtEb+grzFhwLyc2VzWqHUN7/i1BAeObw7ChDB4aN+hSQJmF+w+53wYpuEV851lg==}
     engines: {node: '>=18.0.0'}
+
+  helmet@9.0.0:
+    resolution: {integrity: sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg==}
+    engines: {node: '>=22.0.0'}
 
   hono@4.13.24:
     resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
@@ -10045,6 +10049,8 @@ snapshots:
       '@types/hast': 3.0.5
 
   helmet@8.3.1: {}
+
+  helmet@9.0.0: {}
 
   hono@4.13.24: {}
 
