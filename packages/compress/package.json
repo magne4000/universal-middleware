@@ -23,7 +23,7 @@
     "@universal-middleware/core": "workspace:^",
     "@universal-middleware/tsdown-config": "workspace:*",
     "elysia": "catalog:",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "h3": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
