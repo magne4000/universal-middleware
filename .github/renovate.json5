@@ -41,6 +41,12 @@
       // TypeScript 7.1 is pinned to its beta: move on to its RC and release, not to the nightlies
       "matchPackageNames": ["typescript"],
       "allowedVersions": "!/-dev\\./"
+    },
+    {
+      // 0.5 targets Rollup 5: its types import its `.ts` source, which does not type-check against Rollup 4.
+      // Lift this when moving to Rollup 5
+      "matchPackageNames": ["@rollup/plugin-swc"],
+      "allowedVersions": "<0.5.0"
     }
   ]
 }
