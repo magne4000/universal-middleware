@@ -53,7 +53,7 @@ catalogs:
       version: 2.1.1
     hono:
       specifier: ^4.13.24
-      version: 4.13.24
+      version: 4.13.26
     mri:
       specifier: ^1.2.0
       version: 1.2.0
@@ -181,7 +181,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       srvx:
         specifier: 'catalog:'
         version: 1.0.10
@@ -491,7 +491,7 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.24)
+        version: 2.1.11(hono@4.13.26)
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5
@@ -503,7 +503,7 @@ importers:
         version: link:../tsdown-config
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10(@vue/language-core@3.3.3)(tsx@4.23.15)(typescript@7.1.0-beta)(unrun@0.3.1)
@@ -616,7 +616,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10(@vue/language-core@3.3.3)(tsx@4.23.15)(typescript@7.1.0-beta)(unrun@0.3.1)
@@ -641,7 +641,7 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.24)
+        version: 2.1.11(hono@4.13.26)
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5
@@ -662,7 +662,7 @@ importers:
         version: 0.4.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10(@vue/language-core@3.3.3)(tsx@4.23.15)(typescript@7.1.0-beta)(unrun@0.3.1)
@@ -759,7 +759,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       rou3:
         specifier: ^1.0.0
         version: 1.0.0
@@ -969,10 +969,10 @@ importers:
         version: 0.0.49
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.24)
+        version: 2.1.11(hono@4.13.26)
       '@hono/vite-dev-server':
         specifier: ^0.26.1
-        version: 0.26.1(hono@4.13.24)(miniflare@5.20261208.1(@types/node@22.20.5))(wrangler@4.173.1(@types/node@22.20.5)(vitest@5.1.2(@edge-runtime/vm@3.2.0)(@types/node@22.20.5)(vite@8.4.2(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
+        version: 0.26.1(hono@4.13.26)(miniflare@5.20261208.1(@types/node@22.20.5))(wrangler@4.173.1(@types/node@22.20.5)(vitest@5.1.2(@edge-runtime/vm@3.2.0)(@types/node@22.20.5)(vite@8.4.2(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6
@@ -1044,7 +1044,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: 'catalog:'
-        version: 4.13.24
+        version: 4.13.26
       mri:
         specifier: 'catalog:'
         version: 1.2.0
@@ -4661,8 +4661,8 @@ packages:
     resolution: {integrity: sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg==}
     engines: {node: '>=22.0.0'}
 
-  hono@4.13.24:
-    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@5.5.3:
@@ -7154,18 +7154,18 @@ snapshots:
       cac: 6.7.14
       mime-types: 2.1.35
 
-  '@hono/node-server@1.19.14(hono@4.13.24)':
+  '@hono/node-server@1.19.14(hono@4.13.26)':
     dependencies:
-      hono: 4.13.24
+      hono: 4.13.26
 
-  '@hono/node-server@2.1.11(hono@4.13.24)':
+  '@hono/node-server@2.1.11(hono@4.13.26)':
     dependencies:
-      hono: 4.13.24
+      hono: 4.13.26
 
-  '@hono/vite-dev-server@0.26.1(hono@4.13.24)(miniflare@5.20261208.1(@types/node@22.20.5))(wrangler@4.173.1(@types/node@22.20.5)(vitest@5.1.2(@edge-runtime/vm@3.2.0)(@types/node@22.20.5)(vite@8.4.2(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))':
+  '@hono/vite-dev-server@0.26.1(hono@4.13.26)(miniflare@5.20261208.1(@types/node@22.20.5))(wrangler@4.173.1(@types/node@22.20.5)(vitest@5.1.2(@edge-runtime/vm@3.2.0)(@types/node@22.20.5)(vite@8.4.2(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))':
     dependencies:
-      '@hono/node-server': 1.19.14(hono@4.13.24)
-      hono: 4.13.24
+      '@hono/node-server': 1.19.14(hono@4.13.26)
+      hono: 4.13.26
       minimatch: 9.0.9
     optionalDependencies:
       miniflare: 5.20261208.1(@types/node@22.20.5)
@@ -9007,7 +9007,7 @@ snapshots:
     dependencies:
       '@webroute/common': 1.0.0
     optionalDependencies:
-      hono: 4.13.24
+      hono: 4.13.26
 
   '@webroute/route@0.8.0':
     dependencies:
@@ -10052,7 +10052,7 @@ snapshots:
 
   helmet@9.0.0: {}
 
-  hono@4.13.24: {}
+  hono@4.13.26: {}
 
   hookable@5.5.3: {}
 
